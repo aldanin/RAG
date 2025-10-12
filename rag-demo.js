@@ -6,16 +6,24 @@ const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
 // 1. Load and chunk wiki pages
 function loadChunks(files) {
-  return files.flatMap((file, i) =>
-    fs.readFileSync(file, "utf8")
-      .split(/\n\s*\n/) // split by paragraphs
-      .map((text, j) => ({ id: `${i + 1}-${j + 1}`, text }))
-      .filter(chunk => chunk.text.trim())
-  );
+  return files.flatMap((file, i) => {
+    const paragraphs = fs.readFileSync(file, "utf8").split(/\n\s*\n/).filter(p => p.trim());
+    const chunks = [];
+    // First chunk: concatenate first 3 paragraphs (or fewer if not enough)
+    const summary = paragraphs.slice(0, 3).join("\n\n");
+    if (summary.trim()) {
+      chunks.push({ id: `${i + 1}-1`, text: summary });
+    }
+    // Remaining chunks: one paragraph each
+    for (let j = 3; j < paragraphs.length; j++) {
+      chunks.push({ id: `${i + 1}-${j - 1 + 1}`, text: paragraphs[j] });
+    }
+    return chunks;
+  });
 }
 
 const EMBEDDINGS_PATH = "embeddings.json";
-const wikiChunks = loadChunks(["David Yellin.txt", "Ezra Danin.txt"]);
+const wikiChunks = loadChunks(["David Yellin.txt", "Ezra Danin.txt", "Yechezkel Danin.txt"]);
 
 // 2. Embed chunks and save/load from disk
 async function embedChunks(chunks) {
@@ -56,7 +64,7 @@ async function retrieve(query, embeddedChunks) {
 async function generateAnswer(query, contextChunks) {
   const context = contextChunks.map(c => c.text).join("\n---\n");
   const completion = await openai.chat.completions.create({
-    model: "gpt-4",
+    model: "gpt-4o-mini",
     messages: [
       { role: "system", content: "You are a helpful assistant using retrieved wiki context." },
       { role: "user", content: `Context:\n${context}\n\nQuestion: ${query}` }
@@ -68,7 +76,7 @@ async function generateAnswer(query, contextChunks) {
 // 5. Main
 (async () => {
   const embeddedChunks = await embedChunks(wikiChunks);
-  const query = "Who was David Yellin";
+  const query = "Who was Aaron Danin?";
   const relevantChunks = await retrieve(query, embeddedChunks);
   const answer = await generateAnswer(query, relevantChunks);
   console.log("Answer:", answer);
