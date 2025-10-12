@@ -22,7 +22,7 @@ function loadChunks(files) {
   });
 }
 
-const EMBEDDINGS_PATH = "embeddings.json";
+const EMBEDDINGS_PATH = "danin-embeddings.json";
 const wikiChunks = loadChunks(["David Yellin.txt", "Ezra Danin.txt", "Yechezkel Danin.txt"]);
 
 // 2. Embed chunks and save/load from disk
