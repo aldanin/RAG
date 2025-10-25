@@ -1,7 +1,6 @@
 import fs from "fs";
 import { OpenAI } from "openai";
-import dotenv from "dotenv";
-dotenv.config();
+
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
 // 1. Load and chunk wiki pages
@@ -37,8 +36,9 @@ async function embedChunks(chunks) {
     }
   }
   // Otherwise, compute and save
+  const embeddingModel = process.env.OPENAI_EMBEDDING_MODEL || 'text-embedding-3-small';
   const embedded = await Promise.all(chunks.map(async chunk => {
-    const embedding = await openai.embeddings.create({ input: chunk.text, model: "text-embedding-ada-002" });
+    const embedding = await openai.embeddings.create({ input: chunk.text, model: embeddingModel });
     return { ...chunk, embedding: embedding.data[0].embedding };
   }));
   fs.writeFileSync(EMBEDDINGS_PATH, JSON.stringify(embedded, null, 2));
@@ -53,7 +53,8 @@ function cosine(a, b) {
 }
 
 async function retrieve(query, embeddedChunks) {
-  const queryEmbedding = (await openai.embeddings.create({ input: query, model: "text-embedding-ada-002" })).data[0].embedding;
+  const embeddingModel = process.env.OPENAI_EMBEDDING_MODEL || 'text-embedding-3-small';
+  const queryEmbedding = (await openai.embeddings.create({ input: query, model: embeddingModel})).data[0].embedding;
   return embeddedChunks
     .map(chunk => ({ ...chunk, score: cosine(queryEmbedding, chunk.embedding) }))
     .sort((a, b) => b.score - a.score)
@@ -76,7 +77,7 @@ async function generateAnswer(query, contextChunks) {
 // 5. Main
 (async () => {
   const embeddedChunks = await embedChunks(wikiChunks);
-  const query = "Who was Aaron Danin?";
+  const query = "Who is Alon Danin?";
   const relevantChunks = await retrieve(query, embeddedChunks);
   const answer = await generateAnswer(query, relevantChunks);
   console.log("Answer:", answer);
